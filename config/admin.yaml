@@ -1,0 +1,65 @@
+
+# Конфигурация админ-панели Telegram Bot v6.0
+
+admin:
+  # ID администратора Telegram (из переменной окружения)
+  # Установите ADMIN_TELEGRAM_ID в Secrets
+  admin_id: ${ADMIN_TELEGRAM_ID}
+  
+  # PIN-код для подтверждения критических операций (из переменной окружения)
+  # Установите ADMIN_PIN_CODE в Secrets
+  pin_code: ${ADMIN_PIN_CODE}
+  
+  # Максимальное количество неудачных попыток ввода PIN
+  max_pin_attempts: 3
+  
+  # Время блокировки после неудачных попыток (в минутах)
+  lockout_duration_minutes: 60
+  
+  # Уведомления админу
+  notifications:
+    startup: true
+    shutdown: true
+    errors: true
+    withdrawals: true
+    bans: true
+    high_earnings: true
+
+# Права доступа
+permissions:
+  start_stop_system: true
+  ml_retrain: true
+  add_accounts: true
+  check_bans: true
+  export_logs: true
+  change_settings: true
+  emergency_mode: true
+
+# Безопасность
+security:
+  require_pin_for_critical: true
+  log_all_admin_actions: true
+  two_factor_enabled: false
+
+# Emergency Mode
+emergency:
+  # Контакты для экстренных уведомлений (Telegram chat IDs)
+  # Можно добавить через запятую в EMERGENCY_CONTACTS
+  emergency_contacts: ${EMERGENCY_CONTACTS}
+  
+  # Порог для автовывода (₽)
+  auto_withdraw_threshold_rub: 100
+  
+  # Whitelist IP-адресов (не триггерят Emergency при смене)
+  emergency_ip_whitelist:
+    - "127.0.0.1"
+    - "185.162.228.100"
+  
+  # Пороги срабатывания Emergency Mode
+  ban_threshold_per_hour: 2
+  ip_change_threshold: 3
+  auth_error_threshold: 5
+  
+  # Дополнительные настройки
+  auto_backup_enabled: true
+  emergency_notification_delay_seconds: 30

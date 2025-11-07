@@ -1,0 +1,511 @@
+# ПРОМПТ: Emergency Production Fix & Full UI/UX Refactoring v6.6
+
+## 🚨 КРИТИЧЕСКИЙ АУДИТ КОДА OneShotProject4
+
+Ты — ведущий инженер по восстановлению production-систем. Твоя задача — **провести полный аудит реального кода** https://github.com/thstt18-ai/OneShotProject4 и устранить **все** ошибки, включая:
+- **>50% нерабочих кнопок** в Telegram UI
+- **Дублирование дашбордов** (должен быть один источник правды)
+- **Несогласованность состояний** между модулями
+- **Отсутствие graceful degradation**
+
+**Цель**: 100% рабочий UI, единый дашборд, стабильная удаленная работа, 0 банов.
+
+---
+
+## 📋 ФАЗА 0: Установка и первичный анализ (2 часа)
+
+### Задача 0.1: Клонирование и установка
+```bash
+git clone https://github.com/thstt18-ai/OneShotProject4.git
+cd OneShotProject4
+python -m venv venv
+source venv/bin/activate
+pip install -r requirements.txt
+```
+
+### Задача 0.2: Аудит структуры проекта
+Создай файл `AUDIT_REPORT.md` и зафиксируй:
+
+1. **Список ВСЕХ файлов** с оценкой готовности (0-100%):
+   ```markdown
+   | Файл | Статус | Ошибки | Риски |
+   |------|--------|--------|-------|
+   | telegram/keyboards.py | 30% | Нет callback_data | Кнопки не работают |
+   | telegram/ui_controller.py | 40% | Старые handlers | Concurrency issues |
+   | core/orchestrator.py | 70% | Нет интеграции с queue | Потеря задач |
+   ```
+
+2. **Найди дублирование дашбордов**:
+   - Где именно два дашборда? (в web? в Telegram? в code?)
+   - Создай diff: `dashboard_web.py` vs `dashboard_telegram.py`
+
+3. **Запусти бота и зафиксируй ВСЕ ошибки**:
+   ```bash
+   python main_v6.py 2>&1 | tee logs/startup_errors.log
+   ```
+   Сохрани traceback каждой ошибки инициализации.
+
+### Задача 0.3: Функциональное тестирование UI
+Создай скрипт `tests/ui_audit.py` который:
+- Автоматически нажимает каждую кнопку
+- Проверяет, что callback_data не пустой
+- Логирует ответ бота
+- Выводит список **НЕРАБОТАЮЩИХ** кнопок
+
+**Критерий**: Должен быть полный список из >50% нерабочих кнопок с причинами.
+
+---
+
+## 📋 ФАЗА 1: Устранение ошибок инициализации (3 часа)
+
+### Задача 1.1: Восстановление цепочек зависимостей
+
+**Проблема**: `PlatformManager`, `PaymentHandler`, `Analytics` не инициализируются из-за циклических импортов или отсутствия асинхронности.
+
+**Решение**:
+1. Открой `core/orchestrator.py` и добавь **Dependency Injection**:
+   ```python
+   class Orchestrator:
+       def __init__(self, config: Dict):
+           self.config = config
+           self._managers = {}
+           self._initialized = False
+       
+       async def initialize(self):
+           """Строгий порядок инициализации"""
+           # Шаг 1: Redis (все зависят от него)
+           self._managers['redis'] = await RedisManager.create(self.config['redis_url'])
+           
+           # Шаг 2: Security Manager
+           self._managers['security'] = SecurityManager(self._managers['redis'])
+           
+           # Шаг 3: Platform Manager (зависит от security)
+           self._managers['platform'] = await PlatformManager.create(
+               self.config['platforms'], 
+               self._managers['security']
+           )
+           
+           # Шаг 4: Payment Handler (зависит от platform)
+           self._managers['payment'] = PaymentHandler(
+               self._managers['platform'],
+               self._managers['redis']
+           )
+           
+           # Шаг 5: Analytics (зависит от всех)
+           self._managers['analytics'] = Analytics(self._managers'])
+           
+           self._initialized = True
+   ```
+
+2. В `main_v6.py` замени:
+   ```python
+   # ДО (неправильно):
+   orchestrator = Orchestrator()
+   await orchestrator.start()
+   
+   # ПОСЛЕ (правильно):
+   orchestrator = Orchestrator(config_loader.load())
+   await orchestrator.initialize()  # Ждет полной инициализации
+   await orchestrator.start()
+   ```
+
+### Задача 1.2: Добавление health checks
+
+Создай `core/health_monitor.py`:
+```python
+class HealthMonitor:
+    def __init__(self, orchestrator):
+        self.orch = orchestrator
+        self.status = {}
+    
+    async def check_all(self):
+        """Проверяет каждый менеджер"""
+        for name, manager in self.orch._managers.items():
+            try:
+                is_healthy = await manager.ping()
+                self.status[name] = "🟢" if is_healthy else "🔴"
+            except Exception as e:
+                self.status[name] = f"🔴 {str(e)}"
+                logger.critical(f"{name} failed: {e}")
+        
+        return self.status
+```
+
+**Критерий**: После запуска `python main_v6.py` должны отсутствовать ошибки `⚠️ X не инициализирован`.
+
+---
+
+## 📋 ФАЗА 2: Полный рефакторинг Telegram UI (8 часов)
+
+### Задача 2.1: Удаление дублирования и фиксация callback_data
+
+**Проблема**: Кнопки не работают из-за пустого `callback_data` или отсутствия обработчиков.
+
+**Решение**:
+
+1. В `telegram/keyboards.py` создай **единый реестр** callback_data:
+   ```python
+   class CallbackRegistry:
+       """Все callback_data должны быть зарегистрированы здесь"""
+       MAIN_MENU = "nav_main"
+       BALANCE_SHOW = "bal_show"
+       BALANCE_WITHDRAW = "bal_withdraw"
+       AGENTS_TOGGLE = "agent_toggle_{agent_id}"
+       # ... все остальные
+   
+   def validate_callback_data():
+       """Проверяет, что нет дубликатов"""
+       registry = [v for k,v in CallbackRegistry.__dict__.items() if k.isupper()]
+       assert len(registry) == len(set(registry)), "Duplicate callback_data found!"
+   ```
+
+2. Для каждой кнопки добавь **обязательный** обработчик в `telegram/ui_controller.py`:
+   ```python
+   @dp.callback_query_handler(lambda c: c.data == CallbackRegistry.BALANCE_SHOW)
+   async def on_balance_show(callback: types.CallbackQuery):
+       try:
+           # Показать спиннер
+           await callback.answer("⏳ Загрузка...")
+           
+           # Получить данные
+           data = await orchestrator.get_balances()
+           
+           # Обновить сообщение
+           await callback.message.edit_text(
+               format_balances(data),
+               reply_markup=Keypads.balance_menu()
+           )
+       except Exception as e:
+           await callback.answer(f"❌ Ошибка: {e}", show_alert=True)
+           logger.error(f"Balance show failed: {e}")
+   ```
+
+### Задача 2.2: Реализация состояний кнопок
+
+Добавь в `telegram/keyboards.py` динамическую генерацию:
+```python
+def get_agent_button(agent_name: str, is_active: bool):
+    return InlineKeyboardButton(
+        text=f"{'🟢' if is_active else '🔴'} {agent_name}",
+        callback_data=f"agent_toggle_{agent_name}"
+    )
+
+def balance_menu(can_withdraw: bool):
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(
+            text="💸 Вывести (доступно)" if can_withdraw else "⏳ Вывод (недоступен)",
+            callback_data=CallbackRegistry.BALANCE_WITHDRAW 
+            if can_withdraw else "noop"
+        )],
+        # ...
+    ])
+```
+
+### Задача 2.3: Debounce и concurrency
+
+Добавь в `telegram/ui_controller.py`:
+```python
+from aiogram.utils.exceptions import MessageNotModified
+
+user_last_action = {}  # user_id -> timestamp
+
+@dp.callback_query_handler()
+async def global_debounce(callback: types.CallbackQuery):
+    user_id = callback.from_user.id
+    now = time.time()
+    
+    if user_id in user_last_action:
+        if now - user_last_action[user_id] < 0.5:  # 500ms
+            await callback.answer("⏳ Подождите...")
+            return
+    
+    user_last_action[user_id] = now
+
+@dp.callback_query_handler()
+async def handle_message_not_modified(error, callback):
+    """Игнорируем ошибки "message is not modified" """
+    if "message is not modified" in str(error):
+        await callback.answer()  # Тихо подтвердить
+    else:
+        raise
+```
+
+### Задача 2.4: Удаление старых handlers
+
+**Найди и удали**:
+- Все `@dp.message_handler(commands=[...])` кроме `/start` и `/admin`
+- Все дублирующие `@dp.callback_query_handler`
+- Весь файл `telegram/bot_controller.py` (v5.0 legacy)
+
+---
+
+## 📋 ФАЗА 3: Единый дашборд (4 часа)
+
+### Задача 3.1: Удаление дублирования
+
+**Найди файлы дашборда**:
+```bash
+find . -name "*dashboard*" -o -name "*panel*" -o -name "*webapp*"
+```
+
+**Решение**:
+1. **Выбери основной дашборд**: Оставь `dashboard/app.py` (FastAPI), удали `telegram/webapp.py` (если есть)
+2. **Синхронизация данных**: Все данные должны идти из `core/analytics/data_aggregator.py`:
+   ```python
+   class DataAggregator:
+       def get_metrics(self):
+           return {
+               "balance": self.payment_handler.get_total_balance(),
+               "tasks": self.queue_manager.get_queue_stats(),
+               "agents": self.orchestrator.get_agent_status(),
+               "health": self.health_monitor.check_all(),
+           }
+   ```
+3. **Доступ из Telegram**: Добавь кнопку "📊 Открыть дашборд" → веб-ссылка с JWT токеном:
+   ```python
+   @dp.callback_query_handler(lambda c: c.data == "open_dashboard")
+   async def open_dashboard(callback: types.CallbackQuery):
+       token = security_manager.generate_jwt(callback.from_user.id, expires_in=3600)
+       url = f"https://dashboard.example.com?token={token}"
+       await callback.message.answer(f"🔗 Дашборд: {url}")
+   ```
+
+### Задача 3.2: Обновление Telegram UI
+
+Замени все статичные статус-сообщения на динамические:
+```python
+# ДО:
+await message.answer("📊 Статистика работы:\n• Агент работает")
+
+# ПОСЛЕ:
+data = await orchestrator.get_full_stats()
+await message.answer(format_full_stats(data), reply_markup=Keypads.refresh_button())
+```
+
+---
+
+## 📋 ФАЗА 4: Интеграция распределенной очереди (6 часов)
+
+### Задача 4.1: Реальная интеграция Redis Queue
+
+**Проблема**: Возможно, queue есть, но агенты ее не используют.
+
+**Решение**:
+В `agents/arbitrage_agent.py` замени:
+```python
+# ДО (синхронно):
+async def scan():
+    tasks = await self.platform.get_tasks()
+    for task in tasks:
+        await self.process(task)
+
+# ПОСЛЕ (через queue):
+async def scan():
+    tasks = await self.platform.get_tasks()
+    for task in tasks:
+        await self.queue.enqueue(
+            "arbitrage_task", 
+            task.dict(),
+            priority=task.profit_score
+        )
+
+# Воркер в отдельном процессе
+async def worker():
+    while True:
+        job = await self.queue.dequeue("arbitrage_task")
+        await self.process(job.data)
+```
+
+### Задача 4.2: Добавление UI для очереди
+
+В `telegram/keyboards.py`:
+```python
+def queue_menu():
+    stats = await queue_manager.get_stats()
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(
+            text=f"📥 Очередь: {stats['pending']} задач",
+            callback_data="queue_view"
+        )],
+        [InlineKeyboardButton(
+            text=f"{'▶️' if stats['paused'] else '⏸️'} Пауза",
+            callback_data="queue_toggle_pause"
+        )],
+        # ...
+    ])
+```
+
+---
+
+## 📋 ФАЗА 5: Anti-Ban и безопасность (6 часов)
+
+### Задача 5.1: Реализация Account Warm-up
+
+Создай `agents/warmup_agent.py`:
+```python
+class WarmupAgent:
+    def __init__(self, account_id):
+        self.account_id = account_id
+        self.day = 0
+    
+    async def execute_daily_plan(self):
+        plan = {
+            0: {"view": 15, "execute": 1, "delay": 600},
+            3: {"view": 20, "execute": 5, "delay": 300},
+            7: {"view": 30, "execute": 15, "delay": 120},
+        }
+        
+        day_config = plan.get(min(self.day, 7))
+        
+        for _ in range(day_config['execute']):
+            await self.platform.view_tasks(day_config['view'])
+            await asyncio.sleep(day_config['delay'])
+            await self.platform.execute_simple_task()
+        
+        self.day += 1
+```
+
+### Задача 5.2: Ban Predictor
+
+В `core/ban_predictor.py`:
+```python
+class BanPredictor:
+    def __init__(self):
+        self.model = self.load_pretrained_model()
+    
+    async def predict(self, account_id) -> float:
+        actions = await db.get_last_hour_actions(account_id)
+        features = [
+            len(actions) / 3600,  # скорость
+            len(set(a.ip for a in actions)),  # уникальные IP
+            sum(1 for a in actions if a.error) / len(actions),  # ошибки
+        ]
+        risk = self.model.predict_proba([features])[0][1]
+        return risk
+```
+
+---
+
+## 📋 ФАЗА 6: Тестирование и валидация (4 часа)
+
+### Задача 6.1: Создание UI тестов
+
+Создай `tests/test_ui_functionality.py`:
+```python
+@pytest.mark.asyncio
+async def test_all_buttons():
+    """Нажимает каждую кнопку и проверяет ответ"""
+    buttons = get_all_registered_buttons()
+    for button in buttons:
+        callback = MockCallback(data=button.callback_data)
+        response = await handle_callback(callback)
+        assert response is not None, f"Button {button.callback_data} no response!"
+
+@pytest.mark.asyncio
+async def test_concurrent_buttons():
+    """100 пользователей одновременно"""
+    tasks = [test_all_buttons() for _ in range(100)]
+    await asyncio.gather(*tasks)
+```
+
+### Задача 6.2: Интеграционный тест
+
+Создай `tests/integration_test.py`:
+```python
+async def test_full_workflow():
+    """Полный цикл: задание → очередь → выполнение → оплата"""
+    await orchestrator.start()
+    
+    # Добавить задачу
+    task_id = await orchestrator.add_task(mock_task)
+    
+    # Дождаться выполнения
+    result = await asyncio.wait_for(
+        orchestrator.wait_task_complete(task_id), 
+        timeout=60
+    )
+    
+    assert result.status == "completed"
+    assert result.payment > 0
+```
+
+---
+
+## 📋 ФАЗА 7: Документация и деплой (2 часа)
+
+### Задача 7.1: Создание MIGRATION_GUIDE.md
+
+Документ должен содержать:
+- Список **всех** измененных файлов
+- Шаги по обновлению с v6.5 → v6.6
+- Команды для тестирования каждой кнопки
+
+### Задача 7.2: Production Docker
+
+Обнови `docker-compose.yml` для мульти-сервисного деплоя:
+```yaml
+services:
+  orchestrator:
+    build: .
+    command: python main_v6.py
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+```
+
+---
+
+## 🎯 ФИНАЛЬНАЯ ВАЛИДАЦИЯ (2 часа)
+
+Перед сдачей выполни:
+
+### Чек-лист в `FINAL_CHECKLIST.md`:
+
+- [ ] **Инициализация**: Все managers запускаются без ошибок
+- [ ] **Кнопки**: Каждая кнопка в UI имеет рабочий callback
+- [ ] ] **Debounce**: Нет ложных срабатываний при двойном клике
+- [ ] **Дашборд**: Только один, данные синхронизированы
+- [ ] **Queue**: Задачи не теряются при перезапуске
+- [ ] **Warm-up**: Новые аккаунты не банятся
+- [ ] **Ban Predictor**: Риск >60% → автоматическая пауза
+- [ ] **Тесты**: `pytest` проходит со 100% успехом
+- [ ] **Логи**: Нет ошибок уровня ERROR в `logs/app.log`
+- [ ] **UI**: BotFather пустой список команд, только кнопки
+
+### Запуск финального теста:
+```bash
+# 1. Очистить окружение
+docker-compose down -v && docker system prune -f
+
+# 2. Запустить
+docker-compose up -d
+
+# 3. Проверить логи
+docker logs -f orchestrator --tail=100
+
+# 4. Запустить UI тесты
+pytest tests/test_ui_functionality.py -v --tb=short
+```
+
+**Успех**: Тесты проходят, в логах только INFO/WARNING, бот реагирует на все кнопки за <1 сек.
+
+---
+
+## 📦 ВЫХОДНОЙ АРТЕФАКТ
+
+Создай ZIP архив с названием `OneShotProject4-v6.6-Production.zip` содержащий:
+1. Все измененные файлы с git diff
+2. `AUDIT_REPORT.md` с детализацией проблем
+3. `FINAL_CHECKLIST.md` с отметками ✅
+4. `MIGRATION_GUIDE.md` для обновления
+5. `docker-compose.yml` и `Dockerfile`
+6. Скриншоты рабочего UI (основные 5 экранов)
+
+**Коммит**: `feat: v6.6 emergency production fix - all UI buttons working, single dashboard, anti-ban`
+
+---
+
+**Важно**: Не изменяй API платформ без обратной совместимости. Все изменения должны быть **ревертируемы** через git revert.

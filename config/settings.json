@@ -1,0 +1,66 @@
+{
+  "withdrawal_thresholds": {
+    "taskpay": 50,
+    "yandex_toloka": 150,
+    "twocaptcha": 5,
+    "vktarget": 100,
+    "kwork": 1000
+  },
+  "crypto": {
+    "primary_network": "usdt_trc20",
+    "destination_usdt_address": "TYourMainWalletAddress123456789",
+    "destination_ton_address": "UQYourMainWalletAddress123456789",
+    "auto_convert": true,
+    "min_conversion_amount": 50.0
+  },
+  "telegram": {
+    "notify_on_withdraw": true,
+    "notify_on_error": true,
+    "notify_on_task_complete": false,
+    "commands_enabled": true,
+    "daily_report_time": "20:00"
+  },
+  "work_schedule": {
+    "active_hours": "10:00-23:00",
+    "max_hours_per_day": 12,
+    "timezone": "Europe/Moscow",
+    "work_days": [0, 1, 2, 3, 4, 5, 6]
+  },
+  "ai": {
+    "gemini_model": "gemini-1.5-pro",
+    "max_tokens": 2048,
+    "temperature": 0.7,
+    "min_uniqueness_percent": 90
+  },
+  "automation": {
+    "browser": "chrome",
+    "headless": true,
+    "use_undetected": true,
+    "user_agent_rotation": true,
+    "proxy_enabled": false
+  },
+  "analytics": {
+    "track_performance": true,
+    "ml_optimization": true,
+    "learning_rate": 0.01,
+    "min_data_points": 100
+  },
+  "security": {
+    "encrypt_credentials": true,
+    "use_2fa_telegram": false,
+    "max_login_attempts": 3,
+    "session_timeout_minutes": 60
+  },
+  "logging": {
+    "level": "INFO",
+    "log_to_file": true,
+    "log_crypto_transactions": true,
+    "max_log_size_mb": 50
+  },
+  "task_queue": {
+    "redis_url": "redis://localhost:6379",
+    "max_workers": 3,
+    "task_timeout": 300,
+    "enable_queue": false
+  }
+}

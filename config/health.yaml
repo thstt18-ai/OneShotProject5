@@ -1,0 +1,25 @@
+
+# Health Check Configuration
+INIT_RETRY_ATTEMPTS: 3
+INIT_RETRY_DELAY: 5  # секунды
+HEALTH_CHECK_INTERVAL: 30  # секунды
+
+# Пороги для различных компонентов
+HEALTH_THRESHOLDS:
+  platform_manager:
+    max_failures: 3
+    recovery_time: 300  # секунды
+  
+  payment_handler:
+    max_failures: 2
+    recovery_time: 600
+  
+  executor:
+    max_failures: 5
+    recovery_time: 180
+
+# Уведомления
+NOTIFICATIONS:
+  send_on_failure: true
+  send_on_recovery: true
+  critical_only: false

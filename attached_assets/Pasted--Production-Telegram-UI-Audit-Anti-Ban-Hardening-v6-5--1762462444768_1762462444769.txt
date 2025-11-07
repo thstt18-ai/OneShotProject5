@@ -1,0 +1,289 @@
+# ПРОМПТ: Production Telegram UI Audit & Anti-Ban Hardening v6.5
+
+## 🚨 КРИТИЧЕСКИЕ ОШИБКИ В ТЕКУЩЕМ СОСТОЯНИИ (по логам бота)
+
+Твоя задача — устранить все ошибки и полностью заменить командный интерфейс на кнопочный, добавив защиту от банов и удаленное управление.
+
+### ФАЗА 1: Устранение ошибок инициализации (2 часа)
+
+**Проблема**: `PlatformManager`, `PaymentHandler`, `Analytics` не инициализированы.
+
+**Действия**:
+1. Открой `main_v6.py` и проверь порядок инициализации:
+   ```python
+   # ДОЛЖНО БЫТЬ:
+   async def on_startup():
+       await redis_client.ping()  # Проверка Redis
+       security_manager = SecurityManager()  # Шифрование
+       platform_manager = PlatformManager()  # Подключение к платформам
+       payment_handler = PaymentHandler(platform_manager)  # Зависит от PM
+       analytics = Analytics(payment_handler)  # Зависит от PH
+       orchestrator = Orchestrator(platform_manager, payment_handler, analytics)
+       await orchestrator.start()
+   ```
+
+2. Добавь в `core/orchestrator.py` метод `health_check()`:
+   - Проверяет каждый менеджер раз в 30 сек
+   - При ошибке: 3 попытки переподключения с экспоненциальным backoff
+   - После 3-й ошибки: отправляет уведомление админу и останавливает соответствующий агент
+
+3. Создай `config/health.yaml`:
+   ```yaml
+   INIT_RETRY_ATTEMPTS: 3
+   INIT_RETRY_DELAY: 5  # секунды
+   HEALTH_CHECK_INTERVAL: 30
+   ```
+
+4. **Тест**: Запусти `python main_v6.py` → в логах должно быть `✅ All managers initialized successfully`. Ошибки должны исчезнуть.
+
+---
+
+### ФАЗА 2: Полная замена команд на кнопки (6 часов)
+
+**Проблема**: Бот отвечает на `/balance`, `/withdraw` — команды вместо кнопок.
+
+**Действия**:
+
+#### 2.1 Удаление команд
+1. В `telegram/ui_controller.py` удали ВСЕ `@dp.message_handler(commands=[...])`
+2. В BotFather (`@BotFather`) → `/setcommands` → отправь пустой список (удали все команды)
+3. Оставь только одну скрытую команду `/admin` для экстренного доступа (не показывается в UI)
+
+#### 2.2 Создание клавиатур в `telegram/keyboards.py`
+
+Создай класс `MainKeyboards` с 5 основными меню:
+
+```python
+class MainKeyboards:
+    @staticmethod
+    def main_menu():
+        return InlineKeyboardMarkup(inline_keyboard=[
+            [InlineKeyboardButton(text="💰 Баланс и вывод", callback_data="menu_balance")],
+            [InlineKeyboardButton(text="📊 Статистика", callback_data="menu_stats")],
+            [InlineKeyboardButton(text="🤖 Управление агентами", callback_data="menu_agents")],
+            [InlineKeyboardButton(text="⚙️ Настройки", callback_data="menu_settings")],
+            [InlineKeyboardButton(text="🚨 Emergency", callback_data="menu_emergency")]
+        ])
+
+    @staticmethod
+    def balance_menu():
+        return InlineKeyboardMarkup(inline_keyboard=[
+            [InlineKeyboardButton(text="📈 Показать балансы", callback_data="balance_show")],
+            [InlineKeyboardButton(text="💸 Авто-вывод (Вкл)", callback_data="balance_auto_on"),
+             InlineKeyboardButton(text="💸 Авто-вывод (Выкл)", callback_data="balance_auto_off")],
+            [InlineKeyboardButton(text="➡️ Вывести сейчас", callback_data="balance_withdraw")],
+            [InlineKeyboardButton(text="🔙 Назад", callback_data="back_main")]
+        ])
+
+    # Аналогично создай: stats_menu(), agents_menu(), settings_menu(), emergency_menu()
+```
+
+#### 2.3 Обработчики кнопок в `telegram/ui_controller.py`
+
+Создай единый роутер для всех callback_data:
+
+```python
+@dp.callback_query_handler(lambda c: c.data.startswith("menu_"))
+async def navigate_menu(callback: types.CallbackQuery):
+    menu_map = {
+        "menu_balance": show_balance_menu,
+        "menu_stats": show_stats_menu,
+        # ... все меню
+    }
+    await menu_map[callback.data](callback)
+
+@dp.callback_query_handler(lambda c: c.data.startswith("balance_"))
+async def handle_balance_action(callback: types.CallbackQuery):
+    if callback.data == "balance_show":
+        await show_balances(callback)
+    elif callback.data == "balance_withdraw":
+        await request_pin_and_withdraw(callback)
+```
+
+#### 2.4 Внедри FSM для состояний
+
+```python
+from aiogram.dispatcher import FSMContext
+
+class UIStates(StatesGroup):
+    main_menu = State()
+    admin_auth = State()
+    waiting_pin = State()
+    editing_settings = State()
+
+@dp.message_handler(commands=["start"])
+async def cmd_start(message: types.Message, state: FSMContext):
+    await UIStates.main_menu.set()
+    await message.answer("Выберите действие:", reply_markup=MainKeyboards.main_menu())
+```
+
+#### 2.5 Удали дублирование
+
+В `/help` показывается старый список команд. Замени на:
+```
+🤖 AI Earning System v6.5
+
+✅ Все управление — через кнопки меню
+✅ Нажмите "Начать" или отправьте любое сообщение
+```
+
+---
+
+### ФАЗА 3: Anti-Ban имитация человека (8 часов)
+
+**Действия**:
+
+#### 3.1 Создай `automation/human_behavior.py`
+
+```python
+import numpy as np
+import time
+import random
+
+class HumanSimulator:
+    def __init__(self, trust_score=100):
+        self.trust_score = trust_score  # 0-100, влияет на скорость
+    
+    async def simulate_task_execution(self, task_complexity: int):
+        # Сложность 1-10
+        base_time = task_complexity * 2  # базовое время в минутах
+        
+        # Гауссово распределение
+        think_time = np.random.normal(loc=base_time, scale=base_time * 0.3)
+        think_time = max(1, min(think_time, base_time * 2))  # ограничения
+        
+        # Имитация действий
+        await self._simulate_browsing(think_time)
+        await self._simulate_mouse_movements()
+        await self._simulate_typing()
+        
+    async def _simulate_mouse_movements(self):
+        # Безье кривая с ошибками
+        movements = random.randint(5, 15)
+        for _ in range(movements):
+            await asyncio.sleep(random.uniform(0.5, 2.0))
+            # Координаты через Playwright
+```
+
+#### 3.2 Интеграция в `platforms/taskpay_client.py`
+
+```python
+@humanized_action  # декоратор
+async def execute_task(self, task_id):
+    simulator = HumanSimulator(trust_score=account.trust_score)
+    await simulator.simulate_task_execution(task.complexity)
+    # Только потом реальное выполнение
+```
+
+#### 3.3 Warm-up Agent
+
+Создай `agents/warmup_agent.py`:
+- Для новых аккаунтов запускается автоматически
+- День 1: 2 простых задания с задержкой 10 минут между ними
+- День 3: 5 заданий, добавляется комментарий
+- День 7: Полная нагрузка
+- UI показывает таймер: "⏳ Warm-up: День 3/7, Trust: 65%"
+
+---
+
+### ФАЗА 4: Удаленное управление и мониторинг (4 часа)
+
+**Действия**:
+
+#### 4.1 Статус-панель в UI
+
+Добавь кнопку "📡 Статус системы" в главном меню. При нажатии:
+```
+🖥️ Система работает: 2d 14h 33m
+🟢 Orchestrator: Active
+🟢 Redis: Connected (3 очереди)
+🟢 Playwright: 2 браузера
+🟡 TaskPay: 1 аккаунт в warm-up
+
+⚡ Сегодня выполнено: 47 задач
+💰 Заработано: 1,847₽ / 3,000₽ цель
+📊 Success rate: 94.2%
+```
+
+#### 4.2 Удаленные команды (через Telegram)
+
+Добавь в меню "⚙️ Настройки" → "📡 Удаленная консоль":
+- Кнопка "🔄 Перезапустить воркер" → запрашивает PIN → перезапускает
+- Кнопка "📥 Получить логи" → отправляет файл `logs/app.last_100_lines.log`
+- Кнопка "🗑️ Очистить очередь" → требует double-confirmation
+
+#### 4.3 Auto-failover
+
+В `core/orchestrator.py` добавь:
+```python
+async def monitor_health():
+    while True:
+        if health_score < 0.5:
+            await switch_to_backup_server()
+        await asyncio.sleep(60)
+```
+
+---
+
+### ФАЗА 5: Защита от банов (6 часов)
+
+**Действия**:
+
+#### 5.1 Ban Predictor
+
+В `core/ban_predictor.py`:
+```python
+def predict_ban_risk(account_actions: List[Dict]) -> float:
+    # Фичи: скорость, повторяемость, ошибки
+    model = CatBoostClassifier()
+    risk = model.predict_proba(features)[1]
+    if risk > 0.6:
+        await emergency_pause(account_id)
+    return risk
+```
+
+#### 5.2 Авто-апелляция
+
+В `agents/reputation_agent.py`:
+```python
+async def handle_ban(self, platform, account_id):
+    appeal_text = await gemini.generate_appeal(
+        reason="account_blocked",
+        context=self.get_account_history()
+    )
+    await platform.submit_appeal(appeal_text)
+    await notify_admin(f"📝 Апелляция отправлена: {account_id}")
+```
+
+---
+
+### ФАЗА 6: Итоговое тестирование (2 часа)
+
+**Чек-лист before production**:
+
+✅ Запусти бота → ошибок инициализации нет
+✅ Нажми "💰 Баланс и вывод" → показывает реальные данные (или demo)
+✅ Нажми "🤖 Управление агентами" → можно вкл/выкл агентов
+✅ Нажми "🚨 Emergency" → запрашивает PIN → работает
+✅ Отправь любое сообщение → бот показывает главное меню (не "unknown command")
+✅ BotFather: список команд пустой
+✅ Запусти на 2 аккаунтах на 12 часов → бан-рейт 0%
+
+---
+
+## 📦 ФИНАЛЬНЫЙ АРТЕФАКТ
+
+Создай коммит с сообщением:
+```
+feat: v6.5 production-ready UI & anti-ban
+
+- Устранены ошибки инициализации менеджеров
+- Полная миграция на кнопочный UI (удалены все slash-команды)
+- Добавлен HumanSimulator и Warm-up Agent
+- Интегрирован Ban Predictor
+- Добавлено удаленное управление через Telegram
+
+Tested: 12h demo mode, 0 crashes, 0 bans
+```
+
+И отправь админу ZIP с полным кодом и `MIGRATION_GUIDE.md` (как обновить с v6.0).

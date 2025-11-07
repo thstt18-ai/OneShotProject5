@@ -1,0 +1,56 @@
+# Конфигурация платформ для монетизации
+
+taskpay:
+  enabled: true
+  username: "your_username"
+  password: "your_password"
+  min_task_price: 5.0
+  max_accounts: 3
+  api_url: "https://taskpay.ru/api"
+  withdrawal_threshold: 15.0
+  auto_withdraw: true
+
+yandex_toloka:
+  enabled: true
+  oauth_token: "YOUR_TOLOKA_OAUTH_TOKEN"
+  min_task_price: 0.05
+  max_accounts: 2
+  api_url: "https://toloka.yandex.ru/api"
+  withdrawal_threshold: 100.0
+  auto_withdraw: true
+
+twocaptcha:
+  enabled: true
+  api_key: "YOUR_2CAPTCHA_API_KEY"
+  min_captcha_rate: 0.5
+  max_accounts: 3
+  api_url: "https://2captcha.com/api"
+  withdrawal_threshold: 1.0
+  auto_withdraw: true
+  direct_crypto: true
+  crypto_address: "TYourUSDTAddress"
+
+vktarget:
+  enabled: true
+  username: "your_username"
+  password: "your_password"
+  min_task_price: 1.0
+  max_accounts: 2
+  api_url: "https://vktarget.ru/api"
+  withdrawal_threshold: 100.0
+  auto_withdraw: true
+
+kwork:
+  enabled: false
+  username: "your_username"
+  password: "your_password"
+  min_gig_price: 500.0
+  withdrawal_threshold: 1000.0
+  auto_withdraw: false
+
+general:
+  scan_interval_minutes: 10
+  max_concurrent_tasks: 5
+  task_timeout_minutes: 30
+  use_vpn: false
+  vpn_provider: "nordvpn"

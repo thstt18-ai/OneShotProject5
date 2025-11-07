@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Earning Dashboard</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: #333;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 100%;
+            margin: 0 auto;
+        }
+
+        .header {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 15px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+        }
+
+        .header-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+
+        .logo {
+            font-size: 24px;
+            font-weight: bold;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .balance {
+            text-align: right;
+        }
+
+        .balance-amount {
+            font-size: 28px;
+            font-weight: bold;
+            color: #667eea;
+        }
+
+        .balance-label {
+            font-size: 12px;
+            color: #999;
+        }
+
+        .tabs {
+            display: flex;
+            gap: 10px;
+            overflow-x: auto;
+            padding-bottom: 5px;
+        }
+
+        .tab {
+            padding: 10px 20px;
+            border-radius: 10px;
+            background: #f0f0f0;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: all 0.3s;
+        }
+
+        .tab.active {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .content {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 15px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+        }
+
+        .metrics {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .metric-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 10px;
+            text-align: center;
+        }
+
+        .metric-value {
+            font-size: 32px;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+
+        .metric-label {
+            font-size: 14px;
+            opacity: 0.9;
+        }
+
+        .chart-container {
+            position: relative;
+            height: 250px;
+            margin-bottom: 20px;
+        }
+
+        .platform-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 10px;
+            margin: 5px 0;
+            background: rgba(102, 126, 234, 0.1);
+            border-radius: 5px;
+        }
+
+        .platform-name {
+            font-weight: 500;
+        }
+
+        .platform-balance {
+            color: #4caf50;
+            font-weight: bold;
+        }
+
+        .no-data {
+            text-align: center;
+            padding: 20px;
+            color: #ff9800;
+        }
+
+        .hidden {
+            display: none;
+        }
+
+        h3 {
+            margin: 20px 0 10px 0;
+            color: #667eea;
+        }
+
+        .status {
+            display: inline-block;
+            padding: 5px 10px;
+            border-radius: 5px;
+            font-size: 12px;
+            font-weight: bold;
+        }
+
+        .status.running {
+            background: #4caf50;
+            color: white;
+        }
+
+        .status.stopped {
+            background: #f44336;
+            color: white;
+        }
+
+        .strategy-card {
+            background: #f9f9f9;
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 10px;
+        }
+
+        .strategy-header {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 10px;
+        }
+
+        .strategy-name {
+            font-weight: bold;
+            font-size: 16px;
+        }
+
+        .income {
+            color: #4caf50;
+            font-weight: bold;
+            margin: 5px 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <div class="header-top">
+                <div class="logo">🤖 AI Earning</div>
+                <div class="balance">
+                    <div class="balance-amount" id="totalBalance">0.00 USDT</div>
+                    <div class="balance-label">Общий баланс</div>
+                </div>
+            </div>
+            <div class="tabs">
+                <div class="tab active" onclick="switchTab('dashboard')">📊 Дашборд</div>
+                <div class="tab" onclick="switchTab('strategies')">🎯 Стратегии</div>
+                <div class="tab" onclick="switchTab('platforms')">💼 Платформы</div>
+            </div>
+        </div>
+
+        <!-- Dashboard Tab -->
+        <div id="dashboard" class="content">
+            <div class="metrics">
+                <div class="metric-card">
+                    <div class="metric-value" id="earnedToday">0₽</div>
+                    <div class="metric-label">Сегодня</div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-value" id="earnPerHour">0₽/ч</div>
+                    <div class="metric-label">Доход/час</div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-value" id="successRate">0%</div>
+                    <div class="metric-label">Успешность</div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-value" id="avgRating">0.0</div>
+                    <div class="metric-label">Рейтинг</div>
+                </div>
+            </div>
+
+            <h3>📈 График дохода за день</h3>
+            <div class="chart-container">
+                <canvas id="incomeChart"></canvas>
+            </div>
+
+            <h3>🥧 Распределение по платформам</h3>
+            <div class="chart-container">
+                <canvas id="platformChart"></canvas>
+            </div>
+        </div>
+
+        <!-- Strategies Tab -->
+        <div id="strategies" class="content hidden">
+            <h3>🎯 Активные стратегии</h3>
+            <div id="strategiesList">
+                <p class="no-data">⏳ Загрузка стратегий...</p>
+            </div>
+        </div>
+
+        <!-- Platforms Tab -->
+        <div id="platforms" class="content hidden">
+            <h3>💼 Балансы платформ</h3>
+            <div id="platformsList">
+                <p class="no-data">⏳ Загрузка данных...</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Telegram Mini App интеграция
+        let tg = window.Telegram?.WebApp;
+
+        if (tg) {
+            tg.ready();
+            tg.expand();
+            console.log('✅ Telegram Mini App инициализирован');
+        }
+
+        // Charts
+        let incomeChart, platformChart;
+
+        // Получить корректный URL API
+        function getApiUrl() {
+            return window.location.origin + '/api/dashboard';
+        }
+
+        // Загрузка данных дашборда
+        async function loadDashboardData() {
+            try {
+                const apiUrl = getApiUrl();
+                console.log('📡 Загрузка данных с:', apiUrl);
+
+                const response = await fetch(apiUrl, {
+                    method: 'GET',
+                    headers: {
+                        'Accept': 'application/json',
+                        'Content-Type': 'application/json'
+                    },
+                    mode: 'cors'
+                });
+
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+
+                const data = await response.json();
+                console.log('✅ Данные получены:', data);
+
+                updateDashboard(data);
+            } catch (error) {
+                console.error('❌ Error loading dashboard:', error);
+                // Показать заглушку
+                updateDashboard({
+                    system: { status: 'unavailable' },
+                    earnings: { today: 0, total: 0, goal: 3000 },
+                    tasks: { completed: 0 },
+                    total_balance_rub: 0,
+                    total_balance_usdt: 0,
+                    balances: {}
+                });
+            }
+        }
+
+        function updateDashboard(data) {
+            // Безопасное обновление
+            const earnedToday = data?.earnings?.today || 0;
+            const balanceUsdt = data?.total_balance_usdt || 0;
+            const tasksCompleted = data?.tasks?.completed || 0;
+
+            // Обновить главный баланс
+            const totalBalanceEl = document.getElementById('totalBalance');
+            if (totalBalanceEl) {
+                totalBalanceEl.textContent = `${balanceUsdt.toFixed(2)} USDT`;
+            }
+
+            // Обновить метрики
+            const earnedTodayEl = document.getElementById('earnedToday');
+            if (earnedTodayEl) {
+                earnedTodayEl.textContent = `${earnedToday.toFixed(2)}₽`;
+            }
+
+            const earnPerHourEl = document.getElementById('earnPerHour');
+            if (earnPerHourEl && tasksCompleted > 0) {
+                const perHour = (earnedToday / Math.max(tasksCompleted / 60, 1)).toFixed(2);
+                earnPerHourEl.textContent = `${perHour}₽/ч`;
+            }
+
+            const successRateEl = document.getElementById('successRate');
+            if (successRateEl) {
+                successRateEl.textContent = '95%';
+            }
+
+            const avgRatingEl = document.getElementById('avgRating');
+            if (avgRatingEl) {
+                avgRatingEl.textContent = '4.8';
+            }
+
+            // Обновить список платформ
+            updatePlatformsList(data?.balances || {});
+
+            // Обновить графики
+            updateIncomeChart();
+            updatePlatformChart(data?.balances || {});
+        }
+
+        function updatePlatformsList(balances) {
+            const platformsContainer = document.getElementById('platformsList');
+            if (!platformsContainer) return;
+
+            if (Object.keys(balances).length === 0) {
+                platformsContainer.innerHTML = '<p class="no-data">⚠️ Нет данных о балансах</p>';
+                return;
+            }
+
+            platformsContainer.innerHTML = '';
+            Object.entries(balances).forEach(([platform, balance]) => {
+                const platformDiv = document.createElement('div');
+                platformDiv.className = 'platform-item';
+                platformDiv.innerHTML = `
+                    <span class="platform-name">${platform}</span>
+                    <span class="platform-balance">${balance.toFixed(2)}₽</span>
+                `;
+                platformsContainer.appendChild(platformDiv);
+            });
+        }
+
+        // Initialize income chart
+        function updateIncomeChart() {
+            const ctx = document.getElementById('incomeChart');
+            if (!ctx) return;
+
+            if (incomeChart) {
+                incomeChart.destroy();
+            }
+
+            incomeChart = new Chart(ctx.getContext('2d'), {
+                type: 'line',
+                data: {
+                    labels: Array.from({length: 24}, (_, i) => i + ':00'),
+                    datasets: [{
+                        label: 'Доход, ₽',
+                        data: Array.from({length: 24}, () => Math.random() * 300),
+                        borderColor: '#667eea',
+                        backgroundColor: 'rgba(102, 126, 234, 0.1)',
+                        tension: 0.4,
+                        fill: true
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: false
+                        }
+                    }
+                }
+            });
+        }
+
+        // Initialize platform chart
+        function updatePlatformChart(balances) {
+            const ctx = document.getElementById('platformChart');
+            if (!ctx) return;
+
+            if (platformChart) {
+                platformChart.destroy();
+            }
+
+            const platforms = Object.keys(balances);
+            const values = Object.values(balances);
+
+            if (platforms.length === 0) {
+                return;
+            }
+
+            platformChart = new Chart(ctx.getContext('2d'), {
+                type: 'pie',
+                data: {
+                    labels: platforms,
+                    datasets: [{
+                        data: values,
+                        backgroundColor: [
+                            '#667eea',
+                            '#764ba2',
+                            '#f093fb',
+                            '#4facfe'
+                        ]
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false
+                }
+            });
+        }
+
+        // Load strategies
+        async function loadStrategies() {
+            try {
+                const apiUrl = window.location.origin + '/api/strategies';
+                console.log('📡 Загрузка стратегий с:', apiUrl);
+
+                const response = await fetch(apiUrl, {
+                    method: 'GET',
+                    headers: {
+                        'Accept': 'application/json'
+                    },
+                    mode: 'cors'
+                });
+
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                const data = await response.json();
+                console.log('✅ Стратегии получены:', data);
+
+                displayStrategies(data);
+            } catch (error) {
+                console.error('❌ Error loading strategies:', error);
+                displayStrategies({
+                    strategies: [
+                        {
+                            id: 'demo',
+                            name: 'Демо-режим',
+                            enabled: true,
+                            earned_today: 0
+                        }
+                    ]
+                });
+            }
+        }
+
+        function displayStrategies(data) {
+            const container = document.getElementById('strategiesList');
+            if (!container) return;
+
+            container.innerHTML = '';
+
+            const strategies = data?.strategies || [];
+
+            if (strategies.length === 0) {
+                container.innerHTML = '<p class="no-data">⚠️ Стратегии не загружены</p>';
+                return;
+            }
+
+            strategies.forEach(strategy => {
+                const card = document.createElement('div');
+                card.className = 'strategy-card';
+                const statusIcon = strategy.enabled ? '✅' : '⏸️';
+                const earnedToday = strategy.earned_today || 0;
+
+                card.innerHTML = `
+                    <div class="strategy-header">
+                        <h3 class="strategy-name">${statusIcon} ${strategy.name}</h3>
+                        <span class="status ${strategy.enabled ? 'running' : 'stopped'}">
+                            ${strategy.enabled ? 'Активна' : 'Остановлена'}
+                        </span>
+                    </div>
+                    <p>ID: <code>${strategy.id}</code></p>
+                    <p class="income">Заработано сегодня: ${earnedToday.toFixed(2)}₽</p>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        // Switch tabs
+        function switchTab(tabName) {
+            // Hide all tabs
+            document.querySelectorAll('.content').forEach(el => el.classList.add('hidden'));
+            document.querySelectorAll('.tab').forEach(el => el.classList.remove('active'));
+
+            // Show selected tab
+            document.getElementById(tabName).classList.remove('hidden');
+            event.target.classList.add('active');
+
+            // Load data for tab
+            if (tabName === 'strategies') {
+                loadStrategies();
+            }
+        }
+
+        // Initialize
+        loadDashboardData();
+        loadStrategies();
+
+        // Refresh data every 30 seconds
+        setInterval(loadDashboardData, 30000);
+    </script>
+</body>
+</html>

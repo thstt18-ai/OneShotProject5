@@ -1,0 +1,23 @@
+# Конфигурация Telegram бота
+
+bot_token: "YOUR_BOT_TOKEN_FROM_BOTFATHER"
+admin_chat_id: 123456789
+
+allowed_chat_ids:
+  - 123456789
+
+notification_settings:
+  on_withdraw: true
+  on_task_complete: false
+  on_error: true
+  on_ban: true
+  on_daily_report: true
+  on_threshold_reached: true
+
+commands:
+  enabled: true
+  require_2fa: false
+  
+rate_limits:
+  max_commands_per_minute: 10
+  cooldown_seconds: 3

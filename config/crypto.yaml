@@ -1,0 +1,32 @@
+# Конфигурация криптовалютных кошельков
+
+usdt_trc20:
+  address: "TYourTronAddress123456789CHANGEME"
+  minimum_balance: 1.0
+  contract_address: "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t"
+  network: "mainnet"
+  
+ton:
+  address: "UQYourTonAddress123456789CHANGEME"
+  minimum_balance: 0.5
+  network: "mainnet"
+
+bitcoin:
+  address: "bc1YourBTCAddress123456789CHANGEME"
+  minimum_balance: 0.0001
+  network: "mainnet"
+
+p2p:
+  exchange_rate_threshold: 80.0
+  auto_exchange: true
+  preferred_exchangers:
+    - "BestChange"
+    - "FixedFloat"
+    - "ChangeNOW"
+  max_commission_percent: 2.0
+  
+security:
+  encrypt_private_keys: true
+  use_2fa: true
+  max_daily_withdrawal: 500.0
+  max_single_transaction: 100.0

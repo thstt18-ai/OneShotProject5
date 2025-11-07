@@ -1,0 +1,39 @@
+modules = ["python-3.11", "web", "bash"]
+[agent]
+expertMode = true
+integrations = ["web_scraper:1.0.0", "python_gemini:1.0.0"]
+
+[nix]
+channel = "stable-25_05"
+packages = ["cargo", "geckodriver", "gitFull", "glibcLocales", "libiconv", "libxcrypt", "libyaml", "openssl", "pkg-config", "playwright-driver", "rustc"]
+
+[workflows]
+runButton = "Project"
+
+[[workflows.workflow]]
+name = "Project"
+mode = "parallel"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "v6"
+
+[[workflows.workflow]]
+name = "v6"
+author = "agent"
+
+[workflows.workflow.metadata]
+outputType = "console"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "python main_v6.py"
+
+[[ports]]
+localPort = 5000
+externalPort = 80
+
+[[ports]]
+localPort = 8080
+externalPort = 8080

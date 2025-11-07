@@ -1,0 +1,130 @@
+
+# Browser Profiles для FingerprintManager
+# Профили эмулируют реальные браузеры для обхода anti-bot систем
+
+profiles:
+  - name: "Desktop Chrome Win10"
+    platform: "Win32"
+    user_agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+    viewport:
+      width: 1920
+      height: 1080
+    screen:
+      width: 1920
+      height: 1080
+      color_depth: 24
+      pixel_ratio: 1
+    webgl_vendor: "Google Inc. (NVIDIA)"
+    webgl_renderer: "ANGLE (NVIDIA GeForce GTX 1660 Ti Direct3D11 vs_5_0 ps_5_0)"
+    languages:
+      - "en-US"
+      - "en"
+    timezone: "America/New_York"
+    fonts:
+      - "Arial"
+      - "Verdana"
+      - "Times New Roman"
+      - "Courier New"
+      - "Georgia"
+      - "Palatino"
+    audio_context: true
+    canvas_noise: 0.01
+
+  - name: "Desktop Safari Mac"
+    platform: "MacIntel"
+    user_agent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15"
+    viewport:
+      width: 1440
+      height: 900
+    screen:
+      width: 1440
+      height: 900
+      color_depth: 24
+      pixel_ratio: 2
+    webgl_vendor: "Apple Inc."
+    webgl_renderer: "Apple M1"
+    languages:
+      - "en-US"
+      - "en"
+    timezone: "America/Los_Angeles"
+    fonts:
+      - "Helvetica Neue"
+      - "Helvetica"
+      - "Arial"
+      - "San Francisco"
+      - "Lucida Grande"
+    audio_context: true
+    canvas_noise: 0.02
+
+  - name: "Mobile Chrome Android"
+    platform: "Linux armv8l"
+    user_agent: "Mozilla/5.0 (Linux; Android 13; SM-G991B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
+    viewport:
+      width: 412
+      height: 915
+    screen:
+      width: 412
+      height: 915
+      color_depth: 24
+      pixel_ratio: 2.625
+    webgl_vendor: "Qualcomm"
+    webgl_renderer: "Adreno (TM) 650"
+    languages:
+      - "en-US"
+      - "en"
+    timezone: "Europe/London"
+    fonts:
+      - "Roboto"
+      - "Noto Sans"
+      - "Droid Sans"
+    audio_context: true
+    canvas_noise: 0.015
+
+  - name: "Desktop Firefox Win10"
+    platform: "Win32"
+    user_agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:121.0) Gecko/20100101 Firefox/121.0"
+    viewport:
+      width: 1920
+      height: 1080
+    screen:
+      width: 1920
+      height: 1080
+      color_depth: 24
+      pixel_ratio: 1
+    webgl_vendor: "Google Inc. (AMD)"
+    webgl_renderer: "ANGLE (AMD Radeon RX 580 Series Direct3D11 vs_5_0 ps_5_0)"
+    languages:
+      - "en-US"
+      - "en"
+    timezone: "America/Chicago"
+    fonts:
+      - "Arial"
+      - "Segoe UI"
+      - "Calibri"
+      - "Tahoma"
+    audio_context: true
+    canvas_noise: 0.012
+
+  - name: "Mobile Safari iPhone"
+    platform: "iPhone"
+    user_agent: "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1"
+    viewport:
+      width: 390
+      height: 844
+    screen:
+      width: 390
+      height: 844
+      color_depth: 24
+      pixel_ratio: 3
+    webgl_vendor: "Apple Inc."
+    webgl_renderer: "Apple A15 GPU"
+    languages:
+      - "en-US"
+      - "en"
+    timezone: "America/New_York"
+    fonts:
+      - "San Francisco"
+      - "Helvetica"
+      - "Arial"
+    audio_context: true
+    canvas_noise: 0.018

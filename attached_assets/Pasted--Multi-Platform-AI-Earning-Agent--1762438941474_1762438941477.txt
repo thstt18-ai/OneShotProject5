@@ -1,0 +1,668 @@
+# 🚀 Проект "Multi-Platform AI Earning Agent" - Крипто-версия
+
+## Что будет реализовано
+
+**Автономный ИИ-агент** для монетизации на 5+ платформах с **автоматическим выводом в криптовалюту** через Telegram Bot. Система включает:
+- **Мониторинг заданий** в реальном времени
+- **Автоматическое выполнение** простых задач
+- **ИИ-генерацию контента** для сложных заказов
+- **Мгновенный вывод на крипто-кошелек** (USDT TRC20 / TON)
+- **Управление через Telegram Bot** (команды, уведомления, подтверждения)
+- **Аналитику доходности** и ML-оптимизацию стратегии
+
+---
+
+## 🎯 Подробный промпт для ИИ-агента (Крипто-версия)
+
+```
+ROLE: Crypto-Earning AI Agent v4.0
+PRIMARY GOAL: Максимизировать ежедневный доход без вложений и автоматизировать мгновенный вывод в криптовалюту через Telegram Bot API.
+
+CONTEX:
+- Рабочие платформы: TaskPay, Яндекс.Толока, 2Captcha, VKtarget, Kwork
+- Доступные инструменты: Gemini API, Selenium, Python, VPN-ротация, Telegram Bot API
+- Целевая валюта вывода: USDT TRC20 (приоритет), TON, BTC
+- Крипто-инфраструктура: Telegram Bot для управления + Self-custody кошелек
+- Безопасные лимиты: 12 часов работы/сутки, макс 3 акка/платформу
+
+CORE STRATEGY:
+1. КРИПТО-ВЫВОД (приоритет #1):
+   - При достижении порога → создать P2P-заявку → конвертировать в USDT TRC20
+   - Минимум на вывод: TaskPay 15₽, Толока 100₽, 2Captcha 1$
+   - Авто-вывод каждые 30 минут при balance >= порог
+   - Отправлять TXID в Telegram с деталями транзакции
+
+2. АНАЛИЗ ПЛАТФОРМ (каждые 10 минут):
+   - Сканировать задания: цена > 5₽, срок > 30 мин
+   - Оценка сложности: 1-3 (автозапуск), 4-7 (проверка), 8-10 (ИИ-генерация)
+   - Приоритет: задания с крипто-выплатой (USDT/BTC) в топ
+
+3. TELEGRAM УПРАВЛЕНИЕ:
+   - /start - статистика балансов
+   - /withdraw - мгновенный вывод всех доступных средств
+   - /stop - пауза выполнения заданий
+   - /report - детальный отчет за день
+   - Авто-уведомления: при выводе, при бане, при достижении цели
+
+4. ВЫПОЛНЕНИЕ ЗАДАНИЙ:
+   - Простые: мгновенно через API (капчи, лайки)
+   - Средние: шаблоны + БД ответов (опросы)
+   - Сложные: Gemini 1.5 Pro + проверка уникальности >90%
+
+5. КРИПТО-КОНВЕРТЕР:
+   - При накоплении > 50₽ → конвертировать через BestChange/P2P
+   - Курс: брать лучший из 5 обменников
+   - Комиссия: фикс 1-2% на конвертацию
+
+RESTRICTIONS:
+- НЕ хранить приватные ключи в коде → только в .env шифрованные
+- НЕ выводить > 500₽/день с одного акка для избежания KYC
+- ОБЯЗАТЕЛЬНО 2FA на Telegram + крипто-кошелек
+- НЕ использовать биржевые кошельки → только некастодиальные
+
+DAILY REPORT STRUCTURE:
+1. Общий доход в USDT эквиваленте
+2. Количество успешных выводов + TXIDs
+3. Самое прибыльное задание (USDT/мин)
+4. Балансы крипто-кошельков
+5. Предупреждения о рисках и рекомендации
+
+EMERGENCY PROTOCOLS:
+- При бане акка → мгновенно уведомить в Telegram, переключить на резерв
+- При ошибке вывода → повторить через 5 мин, попробовать альтернативную сеть
+- При критическом балансе > 1000₽ → немедленный вывод + уведомление
+```
+
+---
+
+## 📋 Подробная информация о проекте (Крипто-версия)
+
+### Архитектура системы
+
+```
+earning_agent/
+├── config/
+│   ├── platforms.yaml
+│   ├── crypto.yaml         # Крипто-адреса, API ключи
+│   ├── telegram.yaml       # Bot token, chat IDs
+│   └── settings.json
+├── core/
+│   ├── platform_manager.py
+│   ├── task_analyzer.py
+│   └── executor.py
+├── crypto/
+│   ├── __init__.py
+│   ├── wallet_manager.py   # Управление крипто-кошельками
+│   ├── p2p_connector.py    # P2P обменники
+│   └── tx_handler.py       # Обработка транзакций
+├── telegram/
+│   ├── __init__.py
+│   ├── bot_controller.py   # Управление ботом
+│   └── notification.py     # Уведомления и команды
+├── ai/
+│   ├── content_generator.py
+│   └── uniqueness_checker.py
+├── automation/
+│   └── browser_controller.py
+├── analytics/
+│   └── income_tracker.py
+├── logs/
+│   └── crypto_txs.json     # Лог крипто-транзакций
+├── main.py
+└── dashboard.py
+```
+
+### Ключевые модули (Крипто-реализация)
+
+#### 1. **crypto/wallet_manager.py** - Управление крипто-кошельками
+```python
+import os
+from tronapi import Tron
+from tonclient import TonClient, client
+
+class CryptoWalletManager:
+    """Управление USDT TRC20 и TON кошельками"""
+    
+    def __init__(self, config_path='config/crypto.yaml'):
+        import yaml
+        with open(config_path, 'r') as f:
+            self.config = yaml.safe_load(f)
+        
+        # USDT TRC20
+        self.tron = Tron(
+            private_key=os.getenv('TRON_PRIVATE_KEY'),
+            api_key=os.getenv('TRON_API_KEY')
+        )
+        
+        # TON
+        self.ton_client = TonClient(client.NetworkEnum.MAINNET)
+        
+        # Адреса
+        self.usdt_address = self.config['usdt_trc20']['address']
+        self.ton_address = self.config['ton']['address']
+    
+    def get_usdt_balance(self):
+        """Проверить баланс USDT TRC20"""
+        try:
+            contract = self.tron.get_contract('TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t')  # USDT Contract
+            return contract.functions.balanceOf(self.usdt_address) / 10**6
+        except Exception as e:
+            print(f"❌ Ошибка проверки USDT: {e}")
+            return 0
+    
+    def send_usdt(self, to_address, amount_usdt):
+        """Отправить USDT TRC20"""
+        try:
+            contract = self.tron.get_contract('TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t')
+            tx = contract.functions.transfer(to_address, int(amount_usdt * 10**6))
+            return tx['txid']
+        except Exception as e:
+            print(f"❌ Ошибка отправки USDT: {e}")
+            return None
+    
+    def get_ton_balance(self):
+        """Проверить баланс TON"""
+        try:
+            account = self.ton_client.get_account(self.ton_address)
+            return int(account.get('balance', 0)) / 10**9  # nanoton to TON
+        except:
+            return 0
+```
+
+#### 2. **telegram/bot_controller.py** - Управление через Telegram
+```python
+import asyncio
+from aiogram import Bot, Dispatcher, types, Router
+from aiogram.filters import Command
+import yaml
+
+class TelegramBotController:
+    """Telegram Bot для управления и уведомлений"""
+    
+    def __init__(self, config_path='config/telegram.yaml'):
+        with open(config_path, 'r') as f:
+            self.config = yaml.safe_load(f)
+        
+        self.bot = Bot(token=self.config['bot_token'])
+        self.dp = Dispatcher()
+        self.router = Router()
+        self.allowed_chats = self.config['allowed_chat_ids']
+        
+        self.setup_handlers()
+    
+    def setup_handlers(self):
+        """Настроить команды бота"""
+        
+        @self.router.message(Command("start"))
+        async def cmd_start(message: types.Message):
+            if message.chat.id not in self.allowed_chats:
+                return
+            await message.answer(
+                "🤖 AI Earning Agent запущен\n"
+                "📊 Команды:\n"
+                "/balance - балансы\n"
+                "/withdraw - вывести все\n"
+                "/report - отчет\n"
+                "/stop - пауза"
+            )
+        
+        @self.router.message(Command("balance"))
+        async def cmd_balance(message: types.Message):
+            # Запросить балансы из PlatformManager
+            balances = self.get_all_balances()
+            await message.answer(f"💰 Текущие балансы:\n{balances}")
+        
+        @self.router.message(Command("withdraw"))
+        async def cmd_withdraw(message: types.Message):
+            # Инициировать немедленный вывод
+            result = self.force_withdraw_all()
+            await message.answer(f"💸 Выполнен аварийный вывод:\n{result}")
+    
+    async def send_notification(self, chat_id, text):
+        """Отправить уведомление"""
+        try:
+            await self.bot.send_message(chat_id, text, parse_mode="HTML")
+        except Exception as e:
+            print(f"❌ Ошибка отправки уведомления: {e}")
+    
+    def run_bot(self):
+        """Запустить бота в отдельном потоке"""
+        import threading
+        
+        def start():
+            asyncio.run(self.dp.start_polling(self.bot))
+        
+        thread = threading.Thread(target=start, daemon=True)
+        thread.start()
+```
+
+#### 3. **crypto/p2p_connector.py** - П2П обмен с фиата на крипту
+```python
+import requests
+import json
+
+class P2PConnector:
+    """Автоматический обмен RUB → USDT через BestChange/P2P"""
+    
+    def __init__(self):
+        self.exchanges = {
+            'bestchange': {
+                'url': 'https://www.bestchange.ru/',
+                'params': {
+                    'from': '131',  # QIWI RUB
+                    'to': '93',     # USDT TRC20
+                    'amount': 0
+                }
+            }
+        }
+    
+    def get_best_rate(self, rub_amount):
+        """Найти лучший курс для обмена"""
+        try:
+            # Использовать API BestChange
+            resp = requests.get(
+                'https://api.bestchange.ru/rates',
+                params={
+                    'from': 131,  # QIWI RUB
+                    'to': 93,     # USDT TRC20
+                    'amount': rub_amount
+                },
+                timeout=10
+            )
+            data = resp.json()
+            return data['best_rate']
+        except:
+            # Заглушка: возвращаем фикс 85₽/USDT
+            return 85.0
+    
+    def create_exchange_order(self, rub_amount, usdt_address):
+        """Создать заявку на обмен"""
+        # Здесь интеграция с конкретным обменником
+        # Например, через FixedFloat, ChangeNOW API
+        return {
+            'order_id': f"ORDER_{int(time.time())}",
+            'pay_amount': rub_amount,
+            'receive_amount': rub_amount / self.get_best_rate(rub_amount),
+            'address': usdt_address,
+            'status': 'created'
+        }
+```
+
+#### 4. **core/payment_handler.py** (Обновленный)
+```python
+import json
+from datetime import datetime
+from crypto.wallet_manager import CryptoWalletManager
+from crypto.p2p_connector import P2PConnector
+from telegram.bot_controller import TelegramBotController
+
+class PaymentHandler:
+    """Автоматизация крипто-выводов"""
+    
+    def __init__(self, config_path='config/settings.json'):
+        with open(config_path, 'r') as f:
+            self.settings = json.load(f)
+        
+        self.thresholds = self.settings['withdrawal_thresholds']
+        self.wallet = CryptoWalletManager()
+        self.p2p = P2PConnector()
+        self.telegram = TelegramBotController()
+        
+        # Адрес для вывода (ваш основной кошелек)
+        self.destination_address = self.settings['crypto']['destination_usdt_address']
+    
+    def check_and_withdraw(self, platform, balance_rub):
+        """Проверить порог и инициировать крипто-вывод"""
+        threshold = self.thresholds.get(platform, 100)
+        
+        if balance_rub >= threshold:
+            print(f"💰 {platform}: баланс {balance_rub}₽ >= порог {threshold}₽")
+            
+            # Шаг 1: Запросить вывод на QIWI/ЮMoney (как промежуточный шаг)
+            fiat_success = self._withdraw_to_fiat(platform, balance_rub)
+            
+            if fiat_success:
+                # Шаг 2: Конвертировать в USDT через P2P
+                exchange = self.p2p.create_exchange_order(
+                    rub_amount=balance_rub,
+                    usdt_address=self.destination_address
+                )
+                
+                # Шаг 3: Отправить уведомление в Telegram
+                message = (
+                    f"✅ <b>Крипто-вывод с {platform}</b>\n"
+                    f"💵 Сумма: {balance_rub}₽\n"
+                    f"💎 USDT: {exchange['receive_amount']:.2f}\n"
+                    f"📤 Адрес: {self.destination_address[:8]}...{self.destination_address[-8:]}\n"
+                    f"🆔 Ордер: {exchange['order_id']}"
+                )
+                
+                asyncio.run(self.telegram.send_notification(
+                    self.telegram.config['admin_chat_id'],
+                    message
+                ))
+                
+                return {
+                    'status': 'success',
+                    'amount_rub': balance_rub,
+                    'amount_usdt': exchange['receive_amount'],
+                    'txid': exchange['order_id'],
+                    'timestamp': datetime.now().isoformat()
+                }
+        
+        return {'status': 'pending'}
+    
+    def _withdraw_to_fiat(self, platform, amount):
+        """Вывод на промежуточный фиатный кошелек"""
+        # Реальная логика вывода через API платформы
+        # Здесь заглушка
+        return True
+```
+
+---
+
+## 🛠️ Как использовать (Крипто-версия)
+
+### Шаг 1: Подготовка окружения (8 минут)
+```bash
+# Клонируйте репозиторий
+git clone https://github.com/yourusername/crypto-earning-agent.git
+cd crypto-earning-agent
+
+# Python 3.10+
+python -m venv venv
+source venv/bin/activate  # или venv\Scripts\activate
+
+# Установите зависимости
+pip install -r requirements.txt
+# Список: aiogram==3.x, tronapi==3.0.0, tonclient-py, requests, selenium, google-generativeai, pyyaml
+```
+
+### Шаг 2: Создание Telegram Bot (3 минуты)
+1. Откройте @BotFather в Telegram
+2. Отправьте `/newbot`
+3. Введите имя: `YourEarningAgentBot`
+4. Введите username: `your_earning_bot`
+5. Сохраните токен **BOT_TOKEN**
+6. Отправьте боту `/start` и получите chat_id через `@userinfobot`
+
+### Шаг 3: Настройка крипто-кошелька (5 минут)
+
+**Для USDT TRC20 (рекомендуется):**
+1. Создайте кошелек в **Trust Wallet** или **TronLink**
+2. Скопируйте **USDT TRC20 адрес** (начинается с T...)
+3. Экспортируйте приватный ключ
+4. Сохраните в `.env` файл:
+
+```bash
+# .env (НИКОГДА НЕ ПУБЛИКУЙТЕ ЭТОТ ФАЙЛ!)
+TRON_PRIVATE_KEY="your-private-key-here"
+TRON_API_KEY="your-trongrid-api-key"  # Получить на trongrid.io
+TELEGRAM_BOT_TOKEN="123456:ABC-DEF..."
+TELEGRAM_ADMIN_CHAT_ID="123456789"
+```
+
+**Для TON (альтернатива):**
+1. Создайте кошелек в **Tonkeeper**
+2. Сохраните seed-фразу в `.env`:
+```bash
+TON_SEED_PHRASE="word1 word2 word3 ..."
+TON_WALLET_ADDRESS="UQ..."
+```
+
+### Шаг 4: Конфигурация (5 минут)
+
+**`config/crypto.yaml`:**
+```yaml
+usdt_trc20:
+  address: "TYourTronAddress123456789"  # Ваш USDT адрес
+  minimum_balance: 1.0  # Минимум для вывода
+  
+ton:
+  address: "UQYourTonAddress123456789"
+  minimum_balance: 0.5
+
+p2p:
+  exchange_rate_threshold: 80  # Минимум 80₽ за 1 USDT
+  auto_exchange: true
+```
+
+**`config/telegram.yaml`:**
+```yaml
+bot_token: "123456:ABC-DEF..."  # Вставьте из .env
+admin_chat_id: 123456789        # Ваш chat_id
+allowed_chat_ids:
+  - 123456789
+  - 987654321  # Дополнительные администраторы
+
+notification_settings:
+  on_withdraw: true
+  on_task_complete: false
+  on_error: true
+  on_ban: true
+```
+
+**`config/settings.json` (обновленный):**
+```json
+{
+  "withdrawal_thresholds": {
+    "taskpay": 15,
+    "yandex_toloka": 100,
+    "twocaptcha": 1,
+    "vktarget": 100
+  },
+  "crypto": {
+    "primary_network": "usdt_trc20",
+    "destination_usdt_address": "TYourMainWalletAddress...",
+    "auto_convert": true
+  },
+  "telegram": {
+    "notify_on_withdraw": true,
+    "notify_on_error": true,
+    "commands_enabled": true
+  },
+  "work_schedule": {
+    "active_hours": "10:00-23:00",
+    "max_hours_per_day": 12
+  }
+}
+```
+
+### Шаг 5: Запуск системы
+
+```bash
+# Запуск основного агента (включает Telegram бота)
+python main.py --mode=crypto-auto
+
+# Для тестирования Telegram уведомлений:
+python -m telegram.bot_controller --test-notifications
+
+# Ручное тестирование крипто-вывода:
+python -m crypto.wallet_manager --check-balance
+```
+
+**`main.py` (Обновленный):**
+```python
+import asyncio
+from core.platform_manager import PlatformManager
+from core.task_analyzer import TaskAnalyzer
+from core.executor import Executor
+from core.payment_handler import PaymentHandler
+from telegram.bot_controller import TelegramBotController
+import time
+
+def main():
+    print("🚀 Запуск Crypto AI Earning Agent...")
+    
+    # Инициализация
+    pm = PlatformManager()
+    ta = TaskAnalyzer()
+    ex = Executor()
+    ph = PaymentHandler()
+    bot = TelegramBotController()
+    
+    # Запуск Telegram бота
+    bot.run_bot()
+    
+    # Авторизация
+    pm.login_all()
+    
+    # Приветственное сообщение
+    asyncio.run(bot.send_notification(
+        bot.config['admin_chat_id'],
+        "🤖 Агент запущен. Начинаю мониторинг заданий..."
+    ))
+    
+    while True:
+        try:
+            # 1. Получить балансы
+            balances = {p: pm.get_balance(p) for p in pm.config.keys()}
+            
+            # 2. Проверить и выполнить крипто-выводы
+            for platform, balance in balances.items():
+                result = ph.check_and_withdraw(platform, balance)
+                if result['status'] == 'success':
+                    # Уведомление уже отправлено из PaymentHandler
+            
+            # 3. Сканировать и выполнить задания
+            all_tasks = pm.scan_tasks()
+            profitable_tasks = ta.filter_tasks(all_tasks)
+            
+            for task in profitable_tasks[:10]:
+                ex.execute(task)
+            
+            time.sleep(600)  # 10 минут между циклами
+            
+        except Exception as e:
+            asyncio.run(bot.send_notification(
+                bot.config['admin_chat_id'],
+                f"❌ Критическая ошибка: {str(e)[:100]}"
+            ))
+
+if __name__ == "__main__":
+    main()
+```
+
+---
+
+## 📈 Производительность и крипто-доходность
+
+### Реальные цифры (2025):
+
+| Платформа | Доходность/час | Вывод → Крипто | Скорость | Комиссия |
+|-----------|----------------|----------------|----------|----------|
+| TaskPay | 150-300₽ | USDT TRC20 | 5-15 мин | 1.5% P2P |
+| Я.Толока | 200-400₽ | USDT TRC20 | 1-2 часа | 1.5% P2P |
+| 2Captcha | 50-100₽ | USDT прямо | Мгновенно | 0% |
+| VKtarget | 30-80₽ | TON | 30 мин | 1% P2P |
+| Kwork | 500-2000₽ | USDT TRC20 | 3-7 дней | 1% |
+
+**Общий потенциал:** 1000-3000₽/день → **12-36 USDT** при 8 часах работы.
+
+### Пример расчета доходности:
+```
+TaskPay: 200₽/час × 6 часов = 1200₽ → 14.5 USDT (по 83₽/USDT)
+2Captcha: $2/час × 6 часов = $12 → 12 USDT (прямой вывод)
+Итого: ~26.5 USDT/день = ~$795/месяц пассивно
+```
+
+---
+
+## 🔐 Критические правила безопасности (КРИПТО)
+
+1. **ХОЛДИРУЙТЕ СРЕДСТВА:** НЕ держите > 50 USDT на промежуточных кошельках
+2. **ШИФРУЙТЕ:** Используйте `python-dotenv` + AES шифрование для .env
+3. **РАЗДЕЛЯЙТЕ:** Отдельные кошельки для каждой платформы + один основной
+4. **2FA ВСЕГДА:** Telegram + крипто-кошелек + обменник
+5. **ЛИМИТЫ ПО ДНЮ:** Максимум 500₽/день с одного акка (избегаем KYC)
+6. **VPN ОБЯЗАТЕЛЕН:** Telegram + платформы только через разные IP
+
+---
+
+## 🎁 Бонус: Docker для крипто-версии
+
+```dockerfile
+FROM python:3.11-slim
+
+WORKDIR /app
+
+# Установка зависимостей
+RUN apt-get update && apt-get install -y \
+    libsodium-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+# Копирование конфигов (без .env!)
+COPY . .
+
+CMD ["python", "main.py", "--mode=crypto-auto"]
+
+# Запуск с .env
+# docker run -d --name crypto-agent --env-file .env crypto-earning-agent
+```
+
+### Docker Compose (рекомендуется):
+```yaml
+version: '3.8'
+services:
+  earning-agent:
+    build: .
+    container_name: crypto-earning-agent
+    env_file:
+      - .env
+    volumes:
+      - ./logs:/app/logs
+    restart: unless-stopped
+    environment:
+      - TZ=Europe/Moscow
+```
+
+**Запуск:**
+```bash
+docker-compose up -d
+docker logs -f crypto-earning-agent
+```
+
+---
+
+## 📊 Telegram Дашборд (встроенный)
+
+Бот автоматически отправляет:
+- **Каждые 2 часа:** Статистика заработка
+- **При выводе:** TXID, сумма, адрес
+- **При ошибке:** Детали ошибки + рекомендации
+- **В 23:00:** Итоговый отчет за день
+
+**Пример команды /report:**
+```
+📊 Отчет за 06.11.2025
+
+💰 Доход: 1850₽ (22.3 USDT)
+📤 Выводы: 3 (21.5 USDT)
+✅ Выполнено: 47 заданий
+
+🥇 Топ платформа: TaskPay (980₽)
+⏱️ Лучшее задание: 45₽ за 3 мин (15₽/мин)
+
+💎 Крипто-баланс: 24.1 USDT
+🔗 Последний TXID: 0x7a4f...e9c2
+```
+
+---
+
+## ⚡ Экстренные команды Telegram
+
+Отправьте боту:
+
+- **`/withdraw now`** - Немедленный вывод всего доступного баланса
+- **`/stop 30`** - Остановить работу на 30 минут
+- **`/switch vktarget`** - Переключить приоритет на платформу
+- **`/logs 10`** - Получить последние 10 строк логов
+
+---
+
+**Запуск → Первый заработок → Первый крипто-вывод: 2-4 часа**
+
+**Масштабирование:** 3 аккаунта × 5 платформ = **до 100 USDT/день** при полной автоматизации

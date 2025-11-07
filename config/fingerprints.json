@@ -1,0 +1,41 @@
+{
+  "fingerprints": [
+    {
+      "id": "fp_1",
+      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/121.0.0.0 Safari/537.36",
+      "viewport": {"width": 1920, "height": 1080},
+      "screen": {"width": 1920, "height": 1080},
+      "languages": ["ru-RU", "ru", "en-US", "en"],
+      "timezone": "Europe/Moscow",
+      "webgl_vendor": "Intel Inc.",
+      "webgl_renderer": "Intel Iris OpenGL Engine",
+      "platform": "Win32",
+      "hardware_concurrency": 8
+    },
+    {
+      "id": "fp_2",
+      "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/121.0.0.0 Safari/537.36",
+      "viewport": {"width": 1440, "height": 900},
+      "screen": {"width": 1440, "height": 900},
+      "languages": ["ru-RU", "ru"],
+      "timezone": "Europe/Moscow",
+      "webgl_vendor": "Apple Inc.",
+      "webgl_renderer": "Apple M1",
+      "platform": "MacIntel",
+      "hardware_concurrency": 8
+    },
+    {
+      "id": "fp_3",
+      "user_agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/121.0.0.0 Safari/537.36",
+      "viewport": {"width": 1366, "height": 768},
+      "screen": {"width": 1366, "height": 768},
+      "languages": ["ru-RU", "ru", "en"],
+      "timezone": "Europe/Moscow",
+      "webgl_vendor": "NVIDIA Corporation",
+      "webgl_renderer": "NVIDIA GeForce GTX 1660/PCIe/SSE2",
+      "platform": "Linux x86_64",
+      "hardware_concurrency": 6
+    }
+  ],
+  "rotation_strategy": "round_robin"
+}

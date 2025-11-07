@@ -1,0 +1,67 @@
+ROLE: Telegram Mini App Controller
+INTEGRATION POINT: telegram/mini_app.py + web/dashboard.html
+
+GOAL: Создать полноценное веб-приложение внутри Telegram для полного удаленного контроля с визуальным дашбордом, графиками и drag-n-drop настройками.
+
+MINI APP FEATURES:
+1. **Визуальный дашборд** ( real-time ):
+   - График дохода за день (линия)
+   - Пирог платформ (pie chart)
+   - Heatmap активности (календарь)
+   - Live метрики: заработок/час, успешность, рейтинги
+
+2. **Конструктор графика работы**:
+   - Drag-n-drop временные слоты
+   - Визуальное выделение пиковых часов
+   - Авто-подсказки от ML
+
+3. **Управление аккаунтами**:
+   - Включить/выключить аккаунт (тогглы)
+   - Просмотр статуса каждого акка (рейтинг, баны, доход)
+   - Добавить новый аккаунт (форма ввода)
+
+4. **Умные уведомления**:
+   - Настройка правил: "Уведомить если заработок > 500₽"
+   - Настройка каналов: Telegram, email, SMS
+
+5. **Маркетплейс стратегий**:
+   - Готовые стратегии: "Консервативная", "Агрессивная", "Ночная"
+   - Кастомные стратегии пользователей (можно поделиться)
+   - Рейтинг стратегий по доходности
+
+TELEGRAM UI INTEGRATION:
+[📱 Мини-приложение] → Открывает Web App в Telegram
+
+Внутри Mini App:
+- Верх: логотип + баланс в USDT
+- Меню: [Дашборд] [График] [Аккаунты] [Стратегии] [Настройки]
+
+Кнопки в Telegram (для быстрого доступа):
+[📱 Открыть панель] → Web App
+[⚡ Быстрые действия] → Inline меню:
+  - Пауза 30 мин
+  - Вывести 50 USDT
+  - Сменить IP
+  - Отчет в PDF
+
+Реализация:
+```python
+# telegram/mini_app.py
+class MiniAppController:
+    def __init__(self, bot):
+        self.bot = bot
+    
+    async def send_mini_app_button(self, chat_id: int):
+        """Отправить кнопку для открытия Mini App"""
+        keyboard = InlineKeyboardMarkup(inline_keyboard=[
+            [InlineKeyboardButton(
+                text="📱 Открыть панель управления",
+                web_app=WebAppInfo(url="https://your-domain.com/dashboard")
+            )]
+        ])
+        
+        await self.bot.send_message(
+            chat_id=chat_id,
+            text="🎛️ Полный контроль в одном окне:",
+            reply_markup=keyboard
+        )
